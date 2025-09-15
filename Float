@@ -1,0 +1,111 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+local char = player.Character or player.CharacterAdded:Wait()
+local hrp = char:WaitForChild("HumanoidRootPart")
+
+local floating = false
+local platform
+local baseOffset = -3 -- default distance under player
+local currentOffset = baseOffset
+local downStep = 3 -- step down per click
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Parent = player:WaitForChild("PlayerGui")
+gui.ResetOnSpawn = false
+
+-- MAIN PANEL
+local frame = Instance.new("Frame", gui)
+frame.Size = UDim2.new(0,250,0,220)
+frame.Position = UDim2.new(0.5,-125,0.5,-110)
+frame.BackgroundColor3 = Color3.fromRGB(30,30,40)
+Instance.new("UICorner", frame)
+frame.Active = true
+frame.Draggable = true
+
+-- TITLE
+local title = Instance.new("TextLabel", frame)
+title.Size = UDim2.new(1,0,0,40)
+title.Position = UDim2.new(0,0,0,0)
+title.Text = "✨ Float Panel ✨"
+title.BackgroundTransparency = 1
+title.TextColor3 = Color3.fromRGB(255,255,255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 18
+
+-- BUTTON CREATOR
+local function createButton(parent,text,posY)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0.8,0,0,40)
+    btn.Position = UDim2.new(0.1,0,0,posY)
+    btn.Text = text
+    btn.TextColor3 = Color3.fromRGB(255,255,255)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 16
+    btn.BackgroundColor3 = Color3.fromRGB(80,120,200)
+    btn.Parent = parent
+    Instance.new("UICorner", btn)
+    btn.MouseEnter:Connect(function() btn.BackgroundColor3 = Color3.fromRGB(100,150,220) end)
+    btn.MouseLeave:Connect(function() btn.BackgroundColor3 = Color3.fromRGB(80,120,200) end)
+    return btn
+end
+
+local floatBtn = createButton(frame,"Float",50)
+local downBtn = createButton(frame,"Down",110)
+local removeBtn = createButton(frame,"Remove",170)
+
+local RunConnection
+
+-- FLOAT BUTTON
+floatBtn.MouseButton1Click:Connect(function()
+    if floating then return end
+    floating = true
+    currentOffset = baseOffset
+
+    -- Create invisible anchored platform
+    platform = Instance.new("Part")
+    platform.Size = Vector3.new(4,0.5,4)
+    platform.Transparency = 1
+    platform.Anchored = true
+    platform.CanCollide = true
+    platform.Position = hrp.Position + Vector3.new(0,currentOffset,0)
+    platform.Parent = Workspace
+
+    -- Update platform every frame
+    RunConnection = RunService.RenderStepped:Connect(function()
+        if char and platform then
+            -- Keep horizontal position following player
+            local x, z = hrp.Position.X, hrp.Position.Z
+            -- Update vertical only if player jumps higher than platform
+            if hrp.Position.Y + currentOffset > platform.Position.Y then
+                platform.Position = Vector3.new(x, hrp.Position.Y + currentOffset, z)
+            else
+                platform.Position = Vector3.new(x, platform.Position.Y, z)
+            end
+        end
+    end)
+end)
+
+-- DOWN BUTTON
+downBtn.MouseButton1Click:Connect(function()
+    if platform then
+        currentOffset = currentOffset - downStep
+        platform.Position = Vector3.new(hrp.Position.X, hrp.Position.Y + currentOffset, hrp.Position.Z)
+    end
+end)
+
+-- REMOVE BUTTON
+removeBtn.MouseButton1Click:Connect(function()
+    floating = false
+    if platform then
+        platform:Destroy()
+        platform = nil
+    end
+    if RunConnection then
+        RunConnection:Disconnect()
+        RunConnection = nil
+    end
+end)
